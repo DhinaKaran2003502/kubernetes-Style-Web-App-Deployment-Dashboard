@@ -1,0 +1,29 @@
+version: '3.9'
+
+services:
+  dashboard:
+    build:
+      context: ./backend
+      dockerfile: ../Dockerfile
+    container_name: kubedock-dashboard
+    image: kubedock-dashboard:latest
+    ports:
+      - "8000:8000"
+    environment:
+      - DJANGO_SETTINGS_MODULE=settings
+      - DEBUG=False
+      - SECRET_KEY=${SECRET_KEY:-change-me-in-production-please}
+    volumes:
+      # Mount Docker socket so dashboard can control Docker Engine
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    restart: unless-stopped
+    networks:
+      - dashboard-net
+    labels:
+      - "com.kubedock.service=dashboard"
+      - "com.kubedock.version=1.0.0"
+
+networks:
+  dashboard-net:
+    driver: bridge
+    name: kubedock-network

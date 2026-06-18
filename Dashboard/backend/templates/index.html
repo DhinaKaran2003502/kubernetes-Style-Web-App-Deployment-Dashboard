@@ -1,0 +1,358 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>K8s Dashboard — Docker Control Plane</title>
+{% load static %}
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@300;400;500;700&family=Space+Grotesk:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="{% static 'css/dashboard.css' %}">
+</head>
+<body>
+
+<!-- SIDEBAR -->
+<aside class="sidebar" id="sidebar">
+  <div class="sidebar-logo">
+    <div class="logo-icon">
+      <svg viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <polygon points="16,2 30,9 30,23 16,30 2,23 2,9" fill="none" stroke="currentColor" stroke-width="1.5"/>
+        <polygon points="16,8 24,12 24,20 16,24 8,20 8,12" fill="currentColor" opacity="0.3"/>
+        <circle cx="16" cy="16" r="3" fill="currentColor"/>
+      </svg>
+    </div>
+    <div class="logo-text">
+      <span class="logo-title">KubeDock</span>
+      <span class="logo-sub">Control Plane</span>
+    </div>
+  </div>
+
+  <nav class="sidebar-nav">
+    <div class="nav-section-label">Cluster</div>
+    <a class="nav-item active" data-view="overview" href="#">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
+      Overview
+    </a>
+    <a class="nav-item" data-view="containers" href="#">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/></svg>
+      Containers
+      <span class="nav-badge" id="badge-containers">0</span>
+    </a>
+    <a class="nav-item" data-view="images" href="#">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8m-4-4v4"/></svg>
+      Images
+      <span class="nav-badge" id="badge-images">0</span>
+    </a>
+
+    <div class="nav-section-label">Network</div>
+    <a class="nav-item" data-view="networks" href="#">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>
+      Networks
+    </a>
+    <a class="nav-item" data-view="volumes" href="#">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3"/><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"/></svg>
+      Volumes
+    </a>
+
+    <div class="nav-section-label">Deploy</div>
+    <a class="nav-item" data-view="deploy" href="#">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"/></svg>
+      Deploy App
+    </a>
+  </nav>
+
+  <div class="sidebar-footer">
+    <div class="docker-status" id="docker-status">
+      <span class="status-dot"></span>
+      <span class="status-text">Connecting...</span>
+    </div>
+  </div>
+</aside>
+
+<!-- MAIN CONTENT -->
+<main class="main" id="main">
+
+  <!-- TOP BAR -->
+  <header class="topbar">
+    <div class="topbar-left">
+      <button class="menu-toggle" id="menuToggle">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+      </button>
+      <div class="breadcrumb">
+        <span id="breadcrumb-root">cluster</span>
+        <span class="breadcrumb-sep">›</span>
+        <span id="breadcrumb-current">overview</span>
+      </div>
+    </div>
+    <div class="topbar-right">
+      <div class="refresh-info">
+        <span class="refresh-dot"></span>
+        Auto-refresh <span id="refresh-countdown">30</span>s
+      </div>
+      <button class="btn-icon" id="refreshBtn" title="Refresh now">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
+      </button>
+    </div>
+  </header>
+
+  <!-- VIEWS -->
+  <div class="content" id="content">
+
+    <!-- ── OVERVIEW VIEW ── -->
+    <section class="view active" id="view-overview">
+      <div class="view-header">
+        <h1>Cluster Overview</h1>
+        <p>Docker Engine system information and resource summary</p>
+      </div>
+
+      <div class="system-cards" id="system-cards">
+        <div class="sys-card loading">Loading system info...</div>
+      </div>
+
+      <div class="grid-2col">
+        <div class="panel">
+          <div class="panel-header">
+            <h3>Container Status</h3>
+          </div>
+          <div class="donut-wrap">
+            <canvas id="statusChart" width="200" height="200"></canvas>
+            <div class="donut-legend" id="donut-legend"></div>
+          </div>
+        </div>
+        <div class="panel">
+          <div class="panel-header">
+            <h3>Recent Events</h3>
+          </div>
+          <div class="event-log" id="event-log">
+            <div class="event-item">
+              <span class="event-time">--:--:--</span>
+              <span class="event-msg">Waiting for data...</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ── CONTAINERS VIEW ── -->
+    <section class="view" id="view-containers">
+      <div class="view-header">
+        <h1>Containers</h1>
+        <p>Running and stopped Docker containers</p>
+      </div>
+      <div class="toolbar">
+        <div class="search-wrap">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+          <input type="text" id="container-search" placeholder="Filter containers..." class="search-input">
+        </div>
+        <label class="toggle-wrap">
+          <input type="checkbox" id="show-all" checked>
+          <span class="toggle-label">Show stopped</span>
+        </label>
+      </div>
+      <div class="table-wrap">
+        <table class="data-table" id="container-table">
+          <thead>
+            <tr>
+              <th>Name</th>
+              <th>Image</th>
+              <th>Status</th>
+              <th>CPU</th>
+              <th>Memory</th>
+              <th>Ports</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody id="container-tbody">
+            <tr><td colspan="7" class="loading-row">Loading containers...</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- ── IMAGES VIEW ── -->
+    <section class="view" id="view-images">
+      <div class="view-header">
+        <h1>Images</h1>
+        <p>Local Docker image registry</p>
+      </div>
+      <div class="toolbar">
+        <div class="search-wrap">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+          <input type="text" id="image-search" placeholder="Filter images..." class="search-input">
+        </div>
+        <button class="btn-primary" id="pull-image-btn">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+          Pull Image
+        </button>
+      </div>
+      <div class="table-wrap">
+        <table class="data-table" id="image-table">
+          <thead>
+            <tr><th>Tag</th><th>Image ID</th><th>Created</th><th>Size</th><th>Actions</th></tr>
+          </thead>
+          <tbody id="image-tbody">
+            <tr><td colspan="5" class="loading-row">Loading images...</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- ── NETWORKS VIEW ── -->
+    <section class="view" id="view-networks">
+      <div class="view-header">
+        <h1>Networks</h1>
+        <p>Docker network configuration</p>
+      </div>
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead>
+            <tr><th>Name</th><th>Driver</th><th>Scope</th><th>Subnet</th><th>Containers</th><th>Created</th></tr>
+          </thead>
+          <tbody id="network-tbody">
+            <tr><td colspan="6" class="loading-row">Loading networks...</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- ── VOLUMES VIEW ── -->
+    <section class="view" id="view-volumes">
+      <div class="view-header">
+        <h1>Volumes</h1>
+        <p>Persistent storage volumes</p>
+      </div>
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead>
+            <tr><th>Name</th><th>Driver</th><th>Mount Point</th><th>Created</th></tr>
+          </thead>
+          <tbody id="volume-tbody">
+            <tr><td colspan="4" class="loading-row">Loading volumes...</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- ── DEPLOY VIEW ── -->
+    <section class="view" id="view-deploy">
+      <div class="view-header">
+        <h1>Deploy Application</h1>
+        <p>Launch a new container from an image</p>
+      </div>
+      <div class="deploy-grid">
+        <div class="panel deploy-form-panel">
+          <div class="panel-header"><h3>Container Configuration</h3></div>
+          <div class="form-body">
+            <div class="form-row">
+              <label>Image <span class="required">*</span></label>
+              <input type="text" id="d-image" placeholder="e.g. nginx:latest" class="form-input">
+            </div>
+            <div class="form-row">
+              <label>Container Name</label>
+              <input type="text" id="d-name" placeholder="e.g. my-app" class="form-input">
+            </div>
+            <div class="form-row">
+              <label>Port Mapping</label>
+              <div class="port-rows" id="port-rows">
+                <div class="port-row">
+                  <input type="text" class="form-input port-host" placeholder="Host port">
+                  <span>:</span>
+                  <input type="text" class="form-input port-container" placeholder="Container port">
+                  <select class="form-input port-proto"><option>tcp</option><option>udp</option></select>
+                </div>
+              </div>
+              <button class="btn-ghost" id="add-port-btn">+ Add Port</button>
+            </div>
+            <div class="form-row">
+              <label>Environment Variables</label>
+              <div class="env-rows" id="env-rows">
+                <div class="env-row">
+                  <input type="text" class="form-input env-key" placeholder="KEY">
+                  <span>=</span>
+                  <input type="text" class="form-input env-val" placeholder="value">
+                </div>
+              </div>
+              <button class="btn-ghost" id="add-env-btn">+ Add Variable</button>
+            </div>
+            <div class="form-row form-row-2">
+              <div>
+                <label>CPU Limit (cores)</label>
+                <input type="number" id="d-cpu" placeholder="e.g. 0.5" class="form-input" step="0.1" min="0">
+              </div>
+              <div>
+                <label>Memory Limit</label>
+                <input type="text" id="d-mem" placeholder="e.g. 512m" class="form-input">
+              </div>
+            </div>
+            <div class="form-row">
+              <label>Restart Policy</label>
+              <select id="d-restart" class="form-input">
+                <option value="unless-stopped">Unless Stopped</option>
+                <option value="always">Always</option>
+                <option value="on-failure">On Failure</option>
+                <option value="no">Never</option>
+              </select>
+            </div>
+            <div class="form-actions">
+              <button class="btn-primary btn-deploy" id="deploy-btn">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/></svg>
+                Deploy Container
+              </button>
+            </div>
+          </div>
+        </div>
+        <div class="panel deploy-preview-panel">
+          <div class="panel-header"><h3>Deploy Preview</h3></div>
+          <div class="yaml-preview" id="yaml-preview">
+            <pre id="yaml-code"># Configure the form to preview...</pre>
+          </div>
+          <div class="deploy-log-wrap" id="deploy-log-wrap" style="display:none">
+            <div class="panel-header"><h3>Deploy Log</h3></div>
+            <div class="deploy-log" id="deploy-log"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+  </div>
+</main>
+
+<!-- MODAL: Logs -->
+<div class="modal-overlay" id="logs-modal" style="display:none">
+  <div class="modal">
+    <div class="modal-header">
+      <h3 id="logs-title">Container Logs</h3>
+      <button class="modal-close" id="logs-close">×</button>
+    </div>
+    <div class="modal-body">
+      <pre class="log-output" id="log-output">Loading...</pre>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL: Pull Image -->
+<div class="modal-overlay" id="pull-modal" style="display:none">
+  <div class="modal modal-sm">
+    <div class="modal-header">
+      <h3>Pull Docker Image</h3>
+      <button class="modal-close" id="pull-close">×</button>
+    </div>
+    <div class="modal-body">
+      <div class="form-row">
+        <label>Image Name</label>
+        <input type="text" id="pull-image-name" placeholder="e.g. nginx:latest" class="form-input">
+      </div>
+      <div class="form-actions">
+        <button class="btn-primary" id="pull-confirm-btn">Pull Image</button>
+      </div>
+      <div id="pull-status"></div>
+    </div>
+  </div>
+</div>
+
+<!-- TOAST -->
+<div class="toast-container" id="toast-container"></div>
+
+<script src="{% static 'js/dashboard.js' %}"></script>
+</body>
+</html>
